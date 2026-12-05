@@ -29,8 +29,11 @@ jobs:
       - name: Aplicar personalizacion (nombre, paquete, version, icono)
         shell: bash
         run: |
+          if [ -f .emm/icono.png ] && ! command -v magick >/dev/null 2>&1 && ! command -v convert >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick || echo "::warning::No se pudo instalar ImageMagick"
+          fi
           python3 - <<'PYEOF'
-          import json, re, glob, os, subprocess, sys
+          import json, re, glob, os, shutil, subprocess, sys
           CFG = ".emm/personalizacion.json"
           ICONO = ".emm/icono.png"
           if not os.path.exists(CFG):
@@ -159,13 +162,25 @@ jobs:
                   s2, n = reemplazar(r'(\bversionCode\s*=?\s*)\d+', lambda m: m.group(1) + vcode, s, count=1)
                   if n:
                       open(f, "w", encoding="utf-8").write(s2); cambios += n
+          def redimensionar(origen, px, destino):
+              for exe in ("magick", "convert"):
+                  if shutil.which(exe):
+                      r = subprocess.run([exe, origen, "-resize", str(px) + "x" + str(px) + "!", destino], check=False)
+                      return r.returncode == 0
+              try:
+                  from PIL import Image
+                  Image.open(origen).convert("RGBA").resize((px, px)).save(destino)
+                  return True
+              except Exception as ex:
+                  print("::warning::No se pudo cambiar el icono (falta ImageMagick y Pillow): " + str(ex))
+                  return False
           if os.path.exists(ICONO):
               tamanos = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
               for carpeta, px in tamanos.items():
                   for d in glob.glob("**/" + carpeta, recursive=True):
                       for nombre_ic in ("ic_launcher.png", "ic_launcher_round.png"):
-                          subprocess.run(["convert", ICONO, "-resize", str(px) + "x" + str(px) + "!", os.path.join(d, nombre_ic)], check=False)
-                          cambios += 1
+                          if redimensionar(ICONO, px, os.path.join(d, nombre_ic)):
+                              cambios += 1
           print("Personalizacion aplicada: " + str(cambios) + " cambio(s).")
           PYEOF
       - name: Detectar versión de Java y variante
