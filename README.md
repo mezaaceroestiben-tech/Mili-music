@@ -3,6 +3,6 @@
 
 
 **ID de paquete:** `com.estiben.milimusic`
-**Versión:** 4.1.1
+**Versión:** 4.2.1
 
 Proyecto generado y mantenido con E m Master Manager.
